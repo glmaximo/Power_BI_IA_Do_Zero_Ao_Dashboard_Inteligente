@@ -1,0 +1,78 @@
+{
+  "name": "INEP",
+  "dataColors": [
+    "#003D76",
+    "#0A5A9C",
+    "#1E7FC2",
+    "#5FA8DB",
+    "#A6CDEB",
+    "#062B4D",
+    "#4A4A4A",
+    "#8C8C8C"
+  ],
+  "background": "#FFFFFF",
+  "foreground": "#003D76",
+  "tableAccent": "#003D76",
+  "good": "#0A5A9C",
+  "neutral": "#8C8C8C",
+  "bad": "#B00020",
+  "maximum": "#003D76",
+  "center": "#5FA8DB",
+  "minimum": "#A6CDEB",
+  "null": "#D9D9D9",
+  "textClasses": {
+    "callout": {
+      "color": "#003D76"
+    },
+    "title": {
+      "color": "#003D76",
+      "fontFace": "Segoe UI Semibold"
+    },
+    "header": {
+      "color": "#003D76"
+    },
+    "label": {
+      "color": "#4A4A4A"
+    }
+  },
+  "visualStyles": {
+    "*": {
+      "*": {
+        "*": [
+          {
+            "background": {
+              "solid": {
+                "color": {
+                  "solid": {
+                    "color": "#FFFFFF"
+                  }
+                }
+              }
+            },
+            "border": {
+              "show": false
+            },
+            "outline": {
+              "color": "#003D76"
+            }
+          }
+        ]
+      },
+      "title": [
+        {
+          "fontColor": {
+            "solid": {
+              "color": "#003D76"
+            }
+          },
+          "background": {
+            "solid": {
+              "color": "#FFFFFF"
+            }
+          },
+          "bold": true
+        }
+      ]
+    }
+  }
+}
