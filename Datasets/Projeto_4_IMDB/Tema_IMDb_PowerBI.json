@@ -1,0 +1,22 @@
+{
+  "name": "IMDb",
+  "dataColors": [
+    "#E6B91E",
+    "#4D4D4D",
+    "#F2CF5B",
+    "#8C8C8C",
+    "#B8900F",
+    "#D9D9D9",
+    "#7A5F0C",
+    "#1A1A1A"
+  ],
+  "background": "#FFFFFF",
+  "foreground": "#1A1A1A",
+  "tableAccent": "#E6B91E",
+  "good": "#E6B91E",
+  "neutral": "#8C8C8C",
+  "bad": "#D9534F",
+  "maximum": "#B8900F",
+  "center": "#F2CF5B",
+  "minimum": "#FFFFFF"
+}
