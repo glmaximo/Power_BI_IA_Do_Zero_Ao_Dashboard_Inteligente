@@ -1,0 +1,7 @@
+let
+    Fonte = Fato_Geral_Star_Wars,
+    #"Linhas Filtradas" = Table.SelectRows(Fonte, each ([Nome_Tabela] = "characters")),
+    #"Dados Expandido" = Table.ExpandTableColumn(#"Linhas Filtradas", "Dados", {"id", "name", "species", "gender", "height", "weight", "hair_color", "eye_color", "skin_color", "year_born", "homeworld", "year_died", "description"}, {"id", "nome", "especie", "genero", "altura", "peso", "cor_cabelo", "cor_olhos", "cor_pele", "ano_nascimento", "planeta_natal", "ano_morte", "descricao"}),
+    #"Colunas Removidas" = Table.RemoveColumns(#"Dados Expandido",{"Nome_Tabela"})
+in
+    #"Colunas Removidas"
