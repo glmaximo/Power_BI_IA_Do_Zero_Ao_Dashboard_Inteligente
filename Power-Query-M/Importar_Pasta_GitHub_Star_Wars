@@ -1,0 +1,11 @@
+let
+    PastaGitHubAPI = "https://api.github.com/repos/glmaximo/Tr1bus_Power_BI_IA_Do_Zero_Ao_Primeiro_Dashboard/contents/Datasets/Projeto_1_Star_Wars",
+    Origem = Json.Document(Web.Contents(PastaGitHubAPI)),
+    ListaArquivos = Table.FromList(Origem, Splitter.SplitByNothing(), null, null, ExtraValues.Error),
+    ArquivosExpandido = Table.ExpandRecordColumn(ListaArquivos, "Column1", {"name", "download_url"}, {"Nome_Arquivo", "URL_Download"}),
+    SomenteParquet = Table.SelectRows(ArquivosExpandido, each Text.EndsWith([Nome_Arquivo], ".parquet")),
+    ColunaDados = Table.AddColumn(SomenteParquet, "Dados", each Parquet.Document(Binary.Buffer(Web.Contents([URL_Download])))),
+    NomeTabela = Table.AddColumn(ColunaDados, "Nome_Tabela", each Text.BeforeDelimiter([Nome_Arquivo], ".parquet")),
+    Resultado = Table.SelectColumns(NomeTabela, {"Nome_Tabela", "Dados"})
+in
+    Resultado
