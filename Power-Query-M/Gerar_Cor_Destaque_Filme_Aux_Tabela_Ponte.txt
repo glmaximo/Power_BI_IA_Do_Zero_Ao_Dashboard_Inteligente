@@ -1,0 +1,9 @@
+Cor Destaque Filme =
+VAR ItensAtual = COUNTROWS ( Dim_Ponte_Filmes )
+VAR MaiorValor =
+    MAXX (
+        ALLSELECTED ( 'Dim_N°_Filmes'[Título Padronizado] ),
+        CALCULATE ( COUNTROWS ( Dim_Ponte_Filmes ) )
+    )
+RETURN
+    IF ( ItensAtual = MaiorValor, "#FFE81F", "#9E9E9E" )

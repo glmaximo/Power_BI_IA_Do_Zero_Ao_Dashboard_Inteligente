@@ -1,0 +1,7 @@
+let
+    Fonte = Table.SelectColumns(Fato_SW_Geral, {"Tabela de Origem", "ID", "Filmes"}),
+    ComFilme = Table.SelectRows(Fonte, each [Filmes] <> null and [Filmes] <> ""),
+    Lista = Table.TransformColumns(ComFilme, {{"Filmes", each List.Transform(Text.Split(_, ","), Text.Trim)}}),
+    Expandido = Table.ExpandListColumn(Lista, "Filmes")
+in
+    Expandido
