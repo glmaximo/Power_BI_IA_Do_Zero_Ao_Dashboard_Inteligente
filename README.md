@@ -4,6 +4,8 @@ Repositório de apoio do curso **Power BI + IA: Do Zero ao Dashboard Inteligente
 
 Aqui estão os **datasets**, as **fórmulas DAX**, os **scripts Power Query (M)**, os **elementos visuais** (temas e fundos) e as **notas de aula** usados nos projetos práticos. O curso é 100% prático: cada projeto parte de uma base real e termina com um dashboard pronto.
 
+🎓 **Acesse o curso completo:** [Power BI + IA: Do Zero ao Dashboard Inteligente na TR1BUS](https://tr1bus.com/produto/tecnologia-da-informacao-ti/curso-de-power-bi-ia-do-zero-ao-dashboard-inteligente)
+
 ---
 
 ## 📁 Estrutura do repositório
@@ -99,6 +101,8 @@ Os outros projetos trazem tema e fundos dentro da própria pasta em `Datasets/`,
 **Prof. George Lucas Máximo Ferreira**. Economista, cientista de dados e educador.
 Proativa Educação Corporativa · Maringá/PR
 
+- Curso na TR1BUS: [Power BI + IA: Do Zero ao Dashboard Inteligente](https://tr1bus.com/produto/tecnologia-da-informacao-ti/curso-de-power-bi-ia-do-zero-ao-dashboard-inteligente)
+- Instagram: [@proativa.educacao](https://www.instagram.com/proativa.educacao/)
 - GitHub: [@glmaximo](https://github.com/glmaximo)
 - Currículo Lattes: [lattes.cnpq.br/7384837321788311](http://lattes.cnpq.br/7384837321788311)
 
