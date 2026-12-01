@@ -1,6 +1,6 @@
 # Power BI + IA: Do Zero ao Dashboard Inteligente
 
-Repositório de apoio do curso **Power BI + IA: Do Zero ao Dashboard Inteligente**, da **Proativa Educação Corporativa**.
+Repositório de apoio do curso **Power BI + IA: Do Zero ao Dashboard Inteligente**
 
 Aqui estão os **datasets**, as **fórmulas DAX**, os **scripts Power Query (M)**, os **elementos visuais** (temas e fundos) e as **notas de aula** usados nos projetos práticos. O curso é 100% prático: cada projeto parte de uma base real e termina com um dashboard pronto.
 
