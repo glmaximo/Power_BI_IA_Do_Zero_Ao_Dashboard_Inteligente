@@ -1,0 +1,4 @@
+Cor Destaque Classe = 
+VAR Atual = [Número_de_Naves]
+VAR Maior = MAXX ( ALLSELECTED ( Fato_SW_Geral[Classe da Nave] ), [Número_de_Naves] )
+RETURN IF ( Atual = Maior, "#FFE81F", "#9E9E9E" )

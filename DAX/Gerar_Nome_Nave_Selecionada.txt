@@ -1,0 +1,1 @@
+Nome Nave Selecionada = SELECTEDVALUE ( Fato_SW_Geral[Nome], "Selecione uma nave" )

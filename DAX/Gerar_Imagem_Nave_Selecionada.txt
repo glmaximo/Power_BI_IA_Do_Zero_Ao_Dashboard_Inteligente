@@ -1,0 +1,2 @@
+Imagem Nave Selecionada = 
+IF ( HASONEVALUE ( Fato_SW_Geral[Nome] ), SELECTEDVALUE ( Fato_SW_Geral[URL da Imagem] ) )
