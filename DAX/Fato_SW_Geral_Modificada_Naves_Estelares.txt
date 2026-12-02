@@ -1,0 +1,1364 @@
+let
+    // 1. Origem: JSON consolidado (lista de registros)
+    Fonte = Json.Document(File.Contents("C:\Users\tutor18.ead\Desktop\OneDrive\CURSOS_LIVRES\MICROSOFT POWER BI\PBI\PROJETO_1_SW\GROUP_BY_CLAUDE_ARQUIVOS_SW\star_wars_consolidado_2026-12-01_0959.json")),
+
+    // 2. Lista de registros -> tabela (lê todas as colunas do JSON, sem lista fixa)
+    Tabela = Table.FromRecords(Fonte, null, MissingField.UseNull),
+
+    // 3. Texto vazio "" -> null
+    VazioParaNulo = Table.ReplaceValue(Tabela, "", null, Replacer.ReplaceValue, Table.ColumnNames(Tabela)),
+
+    // 4. Todas as colunas como texto (base)
+    TudoTexto = Table.TransformColumnTypes(
+        VazioParaNulo,
+        List.Transform(Table.ColumnNames(VazioParaNulo), each {_, type text})
+    ),
+
+    // 5. Colunas numéricas: o JSON usa ponto decimal, por isso a cultura "en-US"
+    //    (Ano de Nascimento/Morte, Fundação, Dissolução e Massa ficam como texto:
+    //     têm valores como "41 BBY", "4 ABY" e "Red")
+    TiposNumericos = Table.TransformColumnTypes(
+        TudoTexto,
+        {{"id", Int64.Type}, {"weight", Int64.Type}, {"population", Int64.Type}, {"diameter", Int64.Type}, {"rotation_period", Int64.Type}, {"orbital_period", Int64.Type}, {"surface_water", Int64.Type}, {"seasons", Int64.Type}, {"episodes", Int64.Type}, {"average_lifespan", Int64.Type}, {"cost_in_credits", Int64.Type}, {"max_atmosphering_speed", Int64.Type}, {"crew", Int64.Type}, {"passengers", Int64.Type}, {"cargo_capacity", Int64.Type}, {"MGLT", Int64.Type}, {"height", type number}, {"average_height", type number}, {"length", type number}, {"hyperdrive_rating", type number}},
+        "en-US"
+    ),
+
+    // 6. Tradução do conteúdo (valores das células) para PT-BR
+    //    Cada item: {"coluna", {{"valor em inglês", "valor em português"}, ...}}
+    //    Valores que não estão no dicionário (nomes próprios etc.) ficam como estão.
+    //    Datas do universo: BBY -> ABY (antes) e ABY -> DBY (depois), convenção brasileira.
+    DicionarioConteudo = {
+    {
+        "entity_name", {
+            {"Ahsoka's T-6 Jedi Shuttle", "Nave Auxiliar Jedi T-6 de Ahsoka"},
+            {"Grand Admiral Thrawn", "Grão-Almirante Thrawn"},
+            {"The Eye of Sion", "O Olho de Sion"},
+            {"The Grand Inquisitor", "O Grande Inquisidor"}
+        }
+    },
+    {
+        "entity_type", {
+            {"character", "personagem"},
+            {"planet", "planeta"},
+            {"starship", "nave estelar"}
+        }
+    },
+    {
+        "production_title", {
+            {"Andor A Star Wars Story", "Andor: Uma História Star Wars"}
+        }
+    },
+    {
+        "role_category", {
+            {"Antagonist", "Antagonista"},
+            {"Location", "Local"},
+            {"Main", "Principal"},
+            {"Supporting", "Coadjuvante"},
+            {"Vehicle", "Veículo"}
+        }
+    },
+    {
+        "name", {
+            {"A280 Blaster Rifle", "Rifle Blaster A280"},
+            {"Admiral Ackbar", "Almirante Ackbar"},
+            {"Admiral Piett", "Almirante Piett"},
+            {"Admiral Raddus", "Almirante Raddus"},
+            {"Ahsoka's T-6 Jedi Shuttle", "Nave Auxiliar Jedi T-6 de Ahsoka"},
+            {"Aldhani Rebel Cell", "Célula Rebelde de Aldhani"},
+            {"Amban Phase-Pulse Blaster", "Blaster de Pulso de Fase Amban"},
+            {"Battle of Endor", "Batalha de Endor"},
+            {"Battle of Geonosis", "Batalha de Geonosis"},
+            {"Battle of Hoth", "Batalha de Hoth"},
+            {"Battle of Naboo", "Batalha de Naboo"},
+            {"Battle of Yavin", "Batalha de Yavin"},
+            {"Blurrg-1120 Holdout Blaster", "Blaster de Bolso Blurrg-1120"},
+            {"Bow Rifle", "Rifle-Arco"},
+            {"C1 Personal Ion Blaster", "Blaster Iônico Pessoal C1"},
+            {"Captain Enoch", "Capitão Enoch"},
+            {"Captain Phasma", "Capitã Phasma"},
+            {"Captain Rex", "Capitão Rex"},
+            {"Children of the Watch", "Filhos da Vigília"},
+            {"Cloud Car", "Carro das Nuvens"},
+            {"Cloud City", "Cidade das Nuvens"},
+            {"Count Dooku", "Conde Dooku"},
+            {"DC-15A Blaster Rifle", "Rifle Blaster DC-15A"},
+            {"DC-15S Blaster Carbine", "Carabina Blaster DC-15S"},
+            {"DC-17 Hand Blaster", "Blaster de Mão DC-17"},
+            {"DC-17m Interchangeable Weapon System", "Sistema de Armas Intercambiáveis DC-17m"},
+            {"DH-17 Blaster Pistol", "Pistola Blaster DH-17"},
+            {"DL-18 Blaster Pistol", "Pistola Blaster DL-18"},
+            {"DL-44 Blaster Pistol", "Pistola Blaster DL-44"},
+            {"DLT-19 Heavy Blaster Rifle", "Rifle Blaster Pesado DLT-19"},
+            {"Dahhh City", "Cidade de Dahhh"},
+            {"Dart Shooter", "Lançador de Dardos"},
+            {"Dathomirian", "Dathomiriano"},
+            {"Disruptor Pistol", "Pistola Disruptora"},
+            {"Disruptor Rifle", "Rifle Disruptor"},
+            {"Droid", "Droide"},
+            {"Droid Control Ship", "Nave de Controle Droide"},
+            {"Droid Gunship", "Nave de Combate Droide"},
+            {"E-11 Blaster Rifle", "Rifle Blaster E-11"},
+            {"E-Web Heavy Blaster", "Blaster Pesado E-Web"},
+            {"Electro-proton Bomb", "Bomba de Eletroprótons"},
+            {"Electrostaff", "Eletrobastão"},
+            {"Emperor Palpatine", "Imperador Palpatine"},
+            {"Energy Sling", "Funda de Energia"},
+            {"F-11D Blaster Rifle", "Rifle Blaster F-11D"},
+            {"Fifth Brother Inquisitor", "Inquisidor Quinto Irmão"},
+            {"First Order", "Primeira Ordem"},
+            {"Flame Thrower", "Lança-Chamas"},
+            {"Fondor Haulcraft", "Cargueiro Fondor"},
+            {"Force Lance", "Lança de Força"},
+            {"Force Pike", "Pique de Força"},
+            {"Galactic Empire", "Império Galáctico"},
+            {"Galactic Republic", "República Galáctica"},
+            {"Gamorrean", "Gamorreano"},
+            {"Geonosian", "Geonosiano"},
+            {"Geonosian Sonic Blaster", "Blaster Sônico Geonosiano"},
+            {"Geonosian Starfighter", "Caça Estelar Geonosiano"},
+            {"Grand Admiral Thrawn", "Grão-Almirante Thrawn"},
+            {"HK-87 Assassin Droid", "Droide Assassino HK-87"},
+            {"Human", "Humano"},
+            {"Hyena Bomber", "Bombardeiro Hyena"},
+            {"Imperial Remnant", "Remanescente Imperial"},
+            {"Imperial Security Bureau", "Agência de Segurança Imperial"},
+            {"Imperial Shuttle", "Nave Auxiliar Imperial"},
+            {"Imperial Speeder Bike", "Speeder Bike Imperial"},
+            {"Imperial Star Destroyer", "Destróier Estelar Imperial"},
+            {"Invisible Hand", "Mão Invisível"},
+            {"Ion Blaster", "Blaster Iônico"},
+            {"Ithorian", "Ithoriano"},
+            {"Jabba the Hutt", "Jabba, o Hutt"},
+            {"Jedha City", "Cidade de Jedha"},
+            {"Jedi Interceptor", "Interceptador Jedi"},
+            {"Jedi Order", "Ordem Jedi"},
+            {"Jedi Starfighter", "Caça Estelar Jedi"},
+            {"KX-80 Repeating Blaster", "Blaster de Repetição KX-80"},
+            {"Kaminoan", "Kaminoano"},
+            {"Klatooinian", "Klatooiniano"},
+            {"Lightsaber", "Sabre de Luz"},
+            {"Luthen's Ship", "Nave de Luthen"},
+            {"Mandalorian", "Mandaloriano"},
+            {"Merr-Sonn Scatter Gun", "Espingarda de Dispersão Merr-Sonn"},
+            {"Mother Talzin", "Mãe Talzin"},
+            {"N-1 Starfighter", "Caça Estelar N-1"},
+            {"Naboo N-1 Starfighter", "Caça Estelar N-1 de Naboo"},
+            {"Naboo Royal Cruiser", "Cruzador Real de Naboo"},
+            {"Naboo Royal Starship", "Nave Real de Naboo"},
+            {"Naboo Yacht", "Iate de Naboo"},
+            {"Nautolan", "Nautolano"},
+            {"New Republic", "Nova República"},
+            {"Nightsister Energy Bow", "Arco de Energia das Irmãs da Noite"},
+            {"Nite Owls", "Corujas Noturnas"},
+            {"Particle Beam Blaster", "Blaster de Feixe de Partículas"},
+            {"Power Hammer", "Martelo de Energia"},
+            {"Proton Torpedo", "Torpedo de Prótons"},
+            {"RT-97C Heavy Blaster Rifle", "Rifle Blaster Pesado RT-97C"},
+            {"Rebel Alliance", "Aliança Rebelde"},
+            {"Rebel transport", "Transporte rebelde"},
+            {"Relby-k23 Blaster Pistol", "Pistola Blaster Relby-k23"},
+            {"Relby-v10 Mortar Gun", "Lança-Morteiros Relby-v10"},
+            {"Resistance", "Resistência"},
+            {"Rodian", "Rodiano"},
+            {"Ryyk Blade", "Lâmina Ryyk"},
+            {"SE-14C Blaster Pistol", "Pistola Blaster SE-14C"},
+            {"Sand Crawler", "Rastejador da Areia"},
+            {"Scatterblaster", "Blaster de Dispersão"},
+            {"Sith Infiltrator", "Infiltrador Sith"},
+            {"Sith Order", "Ordem Sith"},
+            {"Sith Speeder", "Speeder Sith"},
+            {"Solar Sailer", "Veleiro Solar"},
+            {"Sonic Rifle", "Rifle Sônico"},
+            {"Star Destroyer", "Destróier Estelar"},
+            {"Stokhli Spray Stick", "Bastão de Spray Stokhli"},
+            {"Stun Baton", "Bastão de Atordoamento"},
+            {"Stun Gun", "Arma de Atordoamento"},
+            {"Sullustan", "Sullustano"},
+            {"Supreme Leader Snoke", "Líder Supremo Snoke"},
+            {"T-7 Ion Disruptor Rifle", "Rifle Disruptor Iônico T-7"},
+            {"TIE Bomber", "Bombardeiro TIE"},
+            {"TIE Fighter", "Caça TIE"},
+            {"The Armorer", "A Armeira"},
+            {"The Eye of Sion", "O Olho de Sion"},
+            {"The Ghost", "A Ghost"},
+            {"The Grand Inquisitor", "O Grande Inquisidor"},
+            {"The Hidden Path", "O Caminho Oculto"},
+            {"Thermal Detonator", "Detonador Termal"},
+            {"Tie Interceptor", "Interceptador TIE"},
+            {"Tipoca City", "Cidade de Tipoca"},
+            {"Toydarian", "Toydariano"},
+            {"Trade Federation", "Federação de Comércio"},
+            {"Trandoshan", "Trandoshano"},
+            {"Tri-Fighter", "Tri-Caça"},
+            {"Tusken Raider", "Saqueador Tusken"},
+            {"Venator-class Star Destroyer", "Destróier Estelar classe Venator"},
+            {"Vibro-ax", "Vibromachado"},
+            {"Vibroblade", "Vibrolâmina"},
+            {"Vibrosword", "Vibroespada"},
+            {"Vulture Droid", "Droide Abutre"},
+            {"Westar-34 Blaster", "Blaster Westar-34"},
+            {"Whipcord Thrower", "Lançador de Cabo"},
+            {"Wrist Rocket", "Foguete de Pulso"},
+            {"X-34 Landspeeder", "Landspeeder X-34"},
+            {"Yoda's species", "Espécie de Yoda"},
+            {"Z-6 Rotary Blaster Cannon", "Canhão Blaster Rotativo Z-6"},
+            {"Zygerrian", "Zygerriano"}
+        }
+    },
+    {
+        "date", {
+            {"0 BBY", "0 ABY"},
+            {"22 BBY", "22 ABY"},
+            {"3 ABY", "3 DBY"},
+            {"32 BBY", "32 ABY"},
+            {"4 ABY", "4 DBY"}
+        }
+    },
+    {
+        "result", {
+            {"Imperial Victory", "Vitória Imperial"},
+            {"Naboo/Gungan Victory", "Vitória Naboo/Gungan"},
+            {"Rebel Victory", "Vitória Rebelde"},
+            {"Republic Victory", "Vitória da República"}
+        }
+    },
+    {
+        "participants", {
+            {"Galactic Republic, Separatists", "República Galáctica, Separatistas"},
+            {"Naboo, Gungans, Trade Federation", "Naboo, Gungans, Federação de Comércio"},
+            {"Rebel Alliance, Galactic Empire", "Aliança Rebelde, Império Galáctico"}
+        }
+    },
+    {
+        "description", {
+            {"A Jedi Knight and member of the Ghost crew.", "Um Cavaleiro Jedi e membro da tripulação da Ghost."},
+            {"A Jedi Knight during the Clone Wars.", "Um Cavaleiro Jedi durante as Guerras Clônicas."},
+            {"A Jedi Knight who fell to the dark side and became Darth Vader.", "Um Cavaleiro Jedi que caiu para o lado sombrio e se tornou Darth Vader."},
+            {"A Jedi Master and member of the Jedi High Council.", "Um Mestre Jedi e membro do Alto Conselho Jedi."},
+            {"A Jedi Master known for his underwater combat skills.", "Um Mestre Jedi conhecido por suas habilidades de combate subaquático."},
+            {"A Jedi Master known for his unique mask.", "Um Mestre Jedi conhecido por sua máscara única."},
+            {"A Jedi Master who discovered Anakin Skywalker.", "Um Mestre Jedi que descobriu Anakin Skywalker."},
+            {"A Jedi Master who fell to the dark side.", "Um Mestre Jedi que caiu para o lado sombrio."},
+            {"A Jedi Master who mentored Anakin and Luke Skywalker.", "Um Mestre Jedi que foi mentor de Anakin e Luke Skywalker."},
+            {"A Jedi Padawan and member of the Ghost crew.", "Um Padawan Jedi e membro da tripulação da Ghost."},
+            {"A Jedi Padawan during the Clone Wars.", "Uma Padawan Jedi durante as Guerras Clônicas."},
+            {"A Mandalorian artist and warrior.", "Uma artista e guerreira mandaloriana."},
+            {"A Rebel intelligence officer.", "Um oficial de inteligência rebelde."},
+            {"A Rebel pilot and friend of Luke Skywalker.", "Um piloto rebelde e amigo de Luke Skywalker."},
+            {"A blaster pistol used by bounty hunters.", "Uma pistola blaster usada por caçadores de recompensas."},
+            {"A blaster pistol used by clone troopers.", "Uma pistola blaster usada por soldados clones."},
+            {"A blaster pistol used by the Rebel Alliance.", "Uma pistola blaster usada pela Aliança Rebelde."},
+            {"A blaster rifle used by the First Order stormtroopers.", "Um rifle blaster usado pelos stormtroopers da Primeira Ordem."},
+            {"A blaster that disintegrates its target.", "Um blaster que desintegra o alvo."},
+            {"A blaster that fires in a wide spread.", "Um blaster que dispara em ampla dispersão."},
+            {"A blaster that fires ion energy to disable electronics.", "Um blaster que dispara energia iônica para desativar eletrônicos."},
+            {"A blaster that fires particle beams.", "Um blaster que dispara feixes de partículas."},
+            {"A blaster that fires sonic energy.", "Um blaster que dispara energia sônica."},
+            {"A blaster with a long barrel used by the Mandalorians.", "Um blaster de cano longo usado pelos Mandalorianos."},
+            {"A blind warrior monk and follower of the Force.", "Um monge guerreiro cego e seguidor da Força."},
+            {"A bounty hunter killed by Han Solo.", "Um caçador de recompensas morto por Han Solo."},
+            {"A bounty hunter with a grudge against Han Solo.", "Um caçador de recompensas com rancor de Han Solo."},
+            {"A brilliant tactician and leader in the Imperial Navy.", "Um estrategista brilhante e líder da Marinha Imperial."},
+            {"A casino city known for its luxury and opulence.", "Uma cidade-cassino conhecida por seu luxo e opulência."},
+            {"A charming gambler and ally of the Rebel Alliance.", "Um apostador charmoso e aliado da Aliança Rebelde."},
+            {"A clone trooper captain who served under Anakin Skywalker.", "Um capitão soldado clone que serviu sob o comando de Anakin Skywalker."},
+            {"A clumsy Gungan who became a representative in the Galactic Senate.", "Um Gungan desastrado que se tornou representante no Senado Galáctico."},
+            {"A commercial trade organization turned military force.", "Uma organização comercial que se transformou em força militar."},
+            {"A common blaster pistol.", "Uma pistola blaster comum."},
+            {"A compact blaster carbine used by clone troopers.", "Uma carabina blaster compacta usada por soldados clones."},
+            {"A compact blaster pistol used by the Resistance.", "Uma pistola blaster compacta usada pela Resistência."},
+            {"A crime lord in the Crimson Dawn syndicate.", "Um chefão do crime do sindicato Aurora Escarlate."},
+            {"A criminal and mentor to Han Solo.", "Um criminoso e mentor de Han Solo."},
+            {"A cyborg aide to Lando Calrissian.", "Um assistente ciborgue de Lando Calrissian."},
+            {"A dark side user formerly known as Ben Solo.", "Um usuário do lado sombrio antes conhecido como Ben Solo."},
+            {"A device that projects a stream of fire.", "Um dispositivo que projeta um jato de fogo."},
+            {"A disruptor pistol that disintegrates its target.", "Uma pistola disruptora que desintegra o alvo."},
+            {"A feared bounty hunter.", "Um caçador de recompensas temido."},
+            {"A former Guardian of the Whills and companion to Chirrut Îmwe.", "Um ex-Guardião dos Whills e companheiro de Chirrut Îmwe."},
+            {"A former Imperial pilot who defected to the Rebel Alliance.", "Um ex-piloto imperial que desertou para a Aliança Rebelde."},
+            {"A former Jedi Padawan of Anakin Skywalker.", "Uma ex-Padawan Jedi de Anakin Skywalker."},
+            {"A former Jedi who became Darth Tyranus, a Sith Lord.", "Um ex-Jedi que se tornou Darth Tyranus, um Lorde Sith."},
+            {"A former Sith apprentice turned bounty hunter.", "Uma ex-aprendiz Sith que virou caçadora de recompensas."},
+            {"A former stormtrooper who joins the Resistance.", "Um ex-stormtrooper que se junta à Resistência."},
+            {"A four-armed pilot in Beckett's crew.", "Um piloto de quatro braços da equipe de Beckett."},
+            {"A general in the First Order.", "Um general da Primeira Ordem."},
+            {"A hammer with an energy source to increase its impact.", "Um martelo com fonte de energia para aumentar seu impacto."},
+            {"A heavy blaster rifle used by Imperial stormtroopers.", "Um rifle blaster pesado usado por stormtroopers imperiais."},
+            {"A heavy blaster rifle used by clone troopers.", "Um rifle blaster pesado usado por soldados clones."},
+            {"A heavy blaster rifle used by the Rebel Alliance.", "Um rifle blaster pesado usado pela Aliança Rebelde."},
+            {"A heavy blaster used by Imperial forces.", "Um blaster pesado usado pelas forças imperiais."},
+            {"A heavy repeating blaster.", "Um blaster pesado de repetição."},
+            {"A high-ranking officer in the First Order.", "Uma oficial de alta patente da Primeira Ordem."},
+            {"A highly destructive grenade.", "Uma granada altamente destrutiva."},
+            {"A holy city and center of pilgrimage for those who believe in the Force.", "Uma cidade sagrada e centro de peregrinação para quem acredita na Força."},
+            {"A hybrid melee and blaster weapon used by the Lasat.", "Uma arma híbrida de corpo a corpo e blaster usada pelos Lasat."},
+            {"A leader in the Rebel Alliance and twin sister of Luke Skywalker.", "Uma líder da Aliança Rebelde e irmã gêmea de Luke Skywalker."},
+            {"A leader in the Rebel Alliance.", "Uma líder da Aliança Rebelde."},
+            {"A loyal Wookiee and co-pilot of the Millennium Falcon.", "Um Wookiee leal e copiloto da Millennium Falcon."},
+            {"A major city on Toydaria.", "Uma grande cidade de Toydaria."},
+            {"A majordomo for Jabba the Hutt.", "Um mordomo de Jabba, o Hutt."},
+            {"A massive bomb used to disable droids.", "Uma bomba enorme usada para desativar droides."},
+            {"A mechanic in the Resistance.", "Uma mecânica da Resistência."},
+            {"A melee weapon imbued with the Force.", "Uma arma de corpo a corpo imbuída da Força."},
+            {"A melee weapon used by the First Order stormtroopers.", "Uma arma de corpo a corpo usada pelos stormtroopers da Primeira Ordem."},
+            {"A melee weapon with a vibrating blade.", "Uma arma de corpo a corpo com lâmina vibratória."},
+            {"A member of Beckett's crew.", "Uma integrante da equipe de Beckett."},
+            {"A member of the Crimson Dawn syndicate.", "Uma integrante do sindicato Aurora Escarlate."},
+            {"A militant leader in the Rebel Alliance.", "Um líder militante da Aliança Rebelde."},
+            {"A military dictatorship that emerged from the fallen Galactic Empire.", "Uma ditadura militar que surgiu do Império Galáctico caído."},
+            {"A modular blaster used by clone commandos.", "Um blaster modular usado por comandos clones."},
+            {"A mortar gun used by bounty hunters.", "Um lança-morteiros usado por caçadores de recompensas."},
+            {"A notorious bounty hunter and clone of Jango Fett.", "Um notório caçador de recompensas e clone de Jango Fett."},
+            {"A notorious crime lord.", "Um notório chefão do crime."},
+            {"A pair of blaster pistols used by Jango Fett.", "Um par de pistolas blaster usadas por Jango Fett."},
+            {"A pilot who co-piloted the Millennium Falcon during the Battle of Endor.", "Um piloto que foi copiloto da Millennium Falcon durante a Batalha de Endor."},
+            {"A pirate and smuggler.", "Um pirata e contrabandista."},
+            {"A pod racer with a fierce reputation.", "Um piloto de corridas de pod com reputação feroz."},
+            {"A powerful and highly modifiable blaster pistol.", "Uma pistola blaster poderosa e altamente modificável."},
+            {"A powerful torpedo used in space battles.", "Um torpedo poderoso usado em batalhas espaciais."},
+            {"A powerful witch and leader of the Nightsisters.", "Uma bruxa poderosa e líder das Irmãs da Noite."},
+            {"A private military force that opposed the First Order.", "Uma força militar privada que se opôs à Primeira Ordem."},
+            {"A protocol droid fluent in over six million forms of communication.", "Um droide de protocolo fluente em mais de seis milhões de formas de comunicação."},
+            {"A rapid-fire blaster pistol.", "Uma pistola blaster de tiro rápido."},
+            {"A rebel and leader of the Cloud-Riders.", "Uma rebelde e líder dos Cavaleiros das Nuvens."},
+            {"A respected admiral in the Rebel Alliance.", "Um almirante respeitado da Aliança Rebelde."},
+            {"A rotary blaster cannon used by clone troopers.", "Um canhão blaster rotativo usado por soldados clones."},
+            {"A scatter gun that fires a wide spread of blaster bolts.", "Uma espingarda que dispara uma ampla dispersão de disparos blaster."},
+            {"A scientist and father of Jyn Erso.", "Um cientista e pai de Jyn Erso."},
+            {"A sect of Force-sensitive individuals who utilize the dark side of the Force.", "Uma seita de indivíduos sensíveis à Força que utilizam o lado sombrio da Força."},
+            {"A self-built piloting droid.", "Uma droide piloto construída por si mesma."},
+            {"A senator and adoptive father of Leia Organa.", "Um senador e pai adotivo de Leia Organa."},
+            {"A shape-shifting bounty hunter.", "Uma caçadora de recompensas metamorfa."},
+            {"A skilled Rebel pilot.", "Um piloto rebelde habilidoso."},
+            {"A skilled bounty hunter and template for the clone army.", "Um caçador de recompensas habilidoso e modelo para o exército de clones."},
+            {"A skilled pilot and commander in the Resistance.", "Um piloto habilidoso e comandante da Resistência."},
+            {"A skilled pilot and leader of the Ghost crew.", "Uma piloto habilidosa e líder da tripulação da Ghost."},
+            {"A sling that fires energy projectiles.", "Uma funda que dispara projéteis de energia."},
+            {"A smuggler turned hero in the Rebel Alliance.", "Um contrabandista que virou herói da Aliança Rebelde."},
+            {"A sonic rifle used by the Geonosians.", "Um rifle sônico usado pelos Geonosianos."},
+            {"A spaceport settlement on Tatooine, known for its podracing.", "Um povoado-espaçoporto em Tatooine, conhecido por suas corridas de pod."},
+            {"A spherical astromech droid.", "Um droide astromecânico esférico."},
+            {"A staff that delivers electric shocks, used by riot control stormtroopers.", "Um bastão que dá choques elétricos, usado por stormtroopers de controle de distúrbios."},
+            {"A staff weapon used by the Emperor's Royal Guard.", "Uma arma de haste usada pela Guarda Real do Imperador."},
+            {"A sword with a vibrating blade.", "Uma espada com lâmina vibratória."},
+            {"A tibanna gas mining colony floating in the clouds of Bespin.", "Uma colônia de mineração de gás tibanna que flutua nas nuvens de Bespin."},
+            {"A traditional Wookiee melee weapon.", "Uma arma tradicional Wookiee de corpo a corpo."},
+            {"A traditional Wookiee weapon that fires explosive quarrels.", "Uma arma tradicional Wookiee que dispara virotes explosivos."},
+            {"A traditional bow used by the Nightsisters.", "Um arco tradicional usado pelas Irmãs da Noite."},
+            {"A traditional melee weapon used by the Kyuzo.", "Uma arma tradicional de corpo a corpo usada pelos Kyuzo."},
+            {"A traditional melee weapon used by the Tusken Raiders.", "Uma arma tradicional de corpo a corpo usada pelos Saqueadores Tusken."},
+            {"A weapon that emits a stunning energy beam.", "Uma arma que emite um feixe de energia atordoante."},
+            {"A weapon that fires a stream of immobilizing spray.", "Uma arma que dispara um jato de spray imobilizante."},
+            {"A weapon with a plasma blade powered by a kyber crystal.", "Uma arma com lâmina de plasma alimentada por um cristal kyber."},
+            {"A wise and ancient being who runs a tavern on Takodana.", "Um ser sábio e antigo que administra uma taverna em Takodana."},
+            {"A wise and powerful Jedi Master.", "Um sábio e poderoso Mestre Jedi."},
+            {"A wretched hive of scum and villainy.", "Um antro miserável de escória e vilania."},
+            {"A wrist-mounted dart shooter.", "Um lançador de dardos de pulso."},
+            {"A wrist-mounted device that fires a whipcord.", "Um dispositivo de pulso que dispara um cabo."},
+            {"A wrist-mounted rocket launcher.", "Um lança-foguetes de pulso."},
+            {"Ambitious Imperial Security Bureau supervisor.", "Supervisora ambiciosa da Agência de Segurança Imperial."},
+            {"An Ewok who helped the Rebel Alliance on Endor.", "Um Ewok que ajudou a Aliança Rebelde em Endor."},
+            {"An Imperial agent who defected to the Rebel Alliance.", "Um agente imperial que desertou para a Aliança Rebelde."},
+            {"An Imperial officer serving under Darth Vader.", "Um oficial imperial a serviço de Darth Vader."},
+            {"An alliance of insurgent forces formed to oppose the Galactic Empire.", "Uma aliança de forças insurgentes formada para se opor ao Império Galáctico."},
+            {"An ancient monastic, spiritual, and academic organization.", "Uma antiga organização monástica, espiritual e acadêmica."},
+            {"An astromech droid known for his bravery and resourcefulness.", "Um droide astromecânico conhecido por sua coragem e engenhosidade."},
+            {"An authoritarian government that replaced the Galactic Republic.", "Um governo autoritário que substituiu a República Galáctica."},
+            {"An ion blaster used by bounty hunters.", "Um blaster iônico usado por caçadores de recompensas."},
+            {"An ion disruptor rifle used by the Empire.", "Um rifle disruptor iônico usado pelo Império."},
+            {"Another important city on Jedha, known for its historical significance.", "Outra cidade importante de Jedha, conhecida por sua importância histórica."},
+            {"Antiquities dealer and secret architect of early Rebel activity.", "Negociante de antiguidades e arquiteto secreto das primeiras ações rebeldes."},
+            {"Baylan Skoll's apprentice and a dark-side Force user.", "Aprendiz de Baylan Skoll e usuária do lado sombrio da Força."},
+            {"Capital city of Naboo, known for its classical architecture.", "Capital de Naboo, conhecida por sua arquitetura clássica."},
+            {"Captain of Thrawn's guard aboard the Chimaera.", "Capitão da guarda de Thrawn a bordo da Chimaera."},
+            {"Cassian Andor's adoptive mother and Ferrix community figure.", "Mãe adotiva de Cassian Andor e figura da comunidade de Ferrix."},
+            {"Cassian Andor's loyal friend on Ferrix.", "Amigo leal de Cassian Andor em Ferrix."},
+            {"Committed rebel operative and member of the Aldhani team.", "Agente rebelde dedicada e membro da equipe de Aldhani."},
+            {"Democratic government formed after the Galactic Civil War.", "Governo democrático formado após a Guerra Civil Galáctica."},
+            {"Elite assassin and later ally of Boba Fett.", "Assassina de elite e, mais tarde, aliada de Boba Fett."},
+            {"Ferrix mechanic and friend of Cassian Andor.", "Mecânica de Ferrix e amiga de Cassian Andor."},
+            {"Force-sensitive foundling protected by Din Djarin.", "Enjeitado sensível à Força protegido por Din Djarin."},
+            {"Former Jedi turned mercenary who sought power beyond the known galaxy.", "Ex-Jedi que virou mercenário e buscou poder além da galáxia conhecida."},
+            {"Former Pre-Mor security inspector obsessed with Cassian Andor.", "Ex-inspetor de segurança da Pre-Mor obcecado por Cassian Andor."},
+            {"Former bounty guild magistrate who became High Magistrate of Nevarro.", "Ex-magistrado da guilda de caçadores de recompensas que se tornou Alto Magistrado de Nevarro."},
+            {"Heavy infantry Mandalorian and member of Clan Vizsla.", "Mandaloriano da infantaria pesada e membro do Clã Vizsla."},
+            {"Imperial intelligence and internal security agency.", "Agência imperial de inteligência e segurança interna."},
+            {"Imperial remnant leader who pursued Grogu and wielded the Darksaber.", "Líder do remanescente imperial que perseguiu Grogu e empunhou o Sabre Sombrio."},
+            {"Inquisitor active in the hunt for surviving Jedi.", "Inquisidor ativo na caçada aos Jedi sobreviventes."},
+            {"Inquisitor and mercenary serving Morgan Elsbeth.", "Inquisidor e mercenário a serviço de Morgan Elsbeth."},
+            {"Leader and keeper of tradition for a Mandalorian covert.", "Líder e guardiã da tradição de um enclave mandaloriano."},
+            {"Leader of the Inquisitorius during the Imperial era.", "Líder do Inquisitorius durante a era imperial."},
+            {"Luthen Rael's trusted assistant and rebel network operative.", "Assistente de confiança de Luthen Rael e agente da rede rebelde."},
+            {"Magistrate and ally of Grand Admiral Thrawn.", "Magistrada e aliada do Grão-Almirante Thrawn."},
+            {"Mandalorian bounty hunter and foundling guardian of Grogu.", "Caçador de recompensas mandaloriano, enjeitado e guardião de Grogu."},
+            {"Mandalorian faction associated with Bo-Katan Kryze.", "Facção mandaloriana associada a Bo-Katan Kryze."},
+            {"Mandalorian warrior and leader connected to Clan Kryze and the Darksaber.", "Guerreira e líder mandaloriana ligada ao Clã Kryze e ao Sabre Sombrio."},
+            {"Marshal of Mos Pelgo/Freetown who wore recovered Mandalorian armor.", "Delegado de Mos Pelgo/Freetown que usou uma armadura mandaloriana recuperada."},
+            {"Moisture farmer and uncle of Luke Skywalker.", "Fazendeiro de umidade e tio de Luke Skywalker."},
+            {"Prison floor manager who helped spark an escape from Narkina 5.", "Gerente de andar da prisão que ajudou a desencadear uma fuga de Narkina 5."},
+            {"Rebel operative who led the Aldhani heist team.", "Agente rebelde que liderou a equipe do assalto em Aldhani."},
+            {"Scientist connected to Imperial remnant cloning research.", "Cientista ligado às pesquisas de clonagem do remanescente imperial."},
+            {"Small rebel team that attacked the Imperial garrison on Aldhani.", "Pequena equipe rebelde que atacou a guarnição imperial em Aldhani."},
+            {"Standard issue blaster rifle for Imperial stormtroopers.", "Rifle blaster padrão dos stormtroopers imperiais."},
+            {"Surviving Imperial factions after the Battle of Endor.", "Facções imperiais sobreviventes após a Batalha de Endor."},
+            {"Tatooine mechanic and ally of Din Djarin.", "Mecânica de Tatooine e aliada de Din Djarin."},
+            {"The Empire attacked the Rebel base on Hoth.", "O Império atacou a base rebelde em Hoth."},
+            {"The Rebel Alliance destroyed the Death Star.", "A Aliança Rebelde destruiu a Estrela da Morte."},
+            {"The Rebel Alliance destroyed the second Death Star.", "A Aliança Rebelde destruiu a segunda Estrela da Morte."},
+            {"The Sith Lord formerly known as Anakin Skywalker.", "O Lorde Sith antes conhecido como Anakin Skywalker."},
+            {"The Sith Lord who became Emperor of the galaxy.", "O Lorde Sith que se tornou Imperador da galáxia."},
+            {"The Supreme Leader of the First Order.", "O Líder Supremo da Primeira Ordem."},
+            {"The Third Sister, an Inquisitor hunting Obi-Wan Kenobi.", "A Terceira Irmã, uma Inquisidora que caça Obi-Wan Kenobi."},
+            {"The brother of Darth Maul and a powerful Sith apprentice.", "O irmão de Darth Maul e um poderoso aprendiz Sith."},
+            {"The bustling capital of the Galactic Republic and later the Galactic Empire.", "A movimentada capital da República Galáctica e, depois, do Império Galáctico."},
+            {"The capital city of Kamino, known for its cloning facilities.", "A capital de Kamino, conhecida por suas instalações de clonagem."},
+            {"The democratic union that governed the galaxy for over 25,000 years.", "A união democrática que governou a galáxia por mais de 25.000 anos."},
+            {"The director of the Empire's Advanced Weapons Research division.", "O diretor da divisão de Pesquisa de Armas Avançadas do Império."},
+            {"The main protagonist of the original trilogy.", "O protagonista principal da trilogia original."},
+            {"The main protagonist of the sequel trilogy.", "A protagonista principal da trilogia sequência."},
+            {"The mother of Anakin Skywalker.", "A mãe de Anakin Skywalker."},
+            {"The protagonist of Rogue One and a member of the Rebel Alliance.", "A protagonista de Rogue One e membro da Aliança Rebelde."},
+            {"The queen-turned-senator of Naboo and wife of Anakin Skywalker.", "A rainha que se tornou senadora de Naboo e esposa de Anakin Skywalker."},
+            {"Traditionalist Mandalorian covert following the Way of the Mandalore.", "Enclave mandaloriano tradicionalista que segue o Caminho de Mandalore."},
+            {"Ugnaught moisture farmer and ally of Din Djarin.", "Fazendeiro de umidade Ugnaught e aliado de Din Djarin."},
+            {"Underground network helping Jedi and Force-sensitive people escape the Empire.", "Rede clandestina que ajuda Jedi e pessoas sensíveis à Força a escapar do Império."}
+        }
+    },
+    {
+        "species", {
+            {"Ardennian", "Ardeniano"},
+            {"Dathomirian", "Dathomiriano"},
+            {"Droid", "Droide"},
+            {"Human", "Humano"},
+            {"Nautolan", "Nautolano"},
+            {"Rodian", "Rodiano"},
+            {"Sullustan", "Sullustano"},
+            {"Trandoshan", "Trandoshano"},
+            {"Unknown", "Desconhecida"},
+            {"Yoda's species", "Espécie de Yoda"}
+        }
+    },
+    {
+        "gender", {
+            {"Female", "Feminino"},
+            {"Male", "Masculino"},
+            {"None", "Nenhum"}
+        }
+    },
+    {
+        "hair_color", {
+            {"Black", "Preto"},
+            {"Blond", "Loiro"},
+            {"Blonde", "Loiro"},
+            {"Blue", "Azul"},
+            {"Blue-Black", "Preto-azulado"},
+            {"Brown", "Castanho"},
+            {"Gray", "Cinza"},
+            {"Green", "Verde"},
+            {"None", "Nenhum"},
+            {"Red", "Ruivo"},
+            {"Red-Gold", "Ruivo-dourado"},
+            {"Varied", "Variado"},
+            {"White", "Branco"}
+        }
+    },
+    {
+        "eye_color", {
+            {"Black", "Preto"},
+            {"Blue", "Azul"},
+            {"Blue-gray", "Azul-acinzentado"},
+            {"Brown", "Castanho"},
+            {"Green", "Verde"},
+            {"Hazel", "Avelã"},
+            {"None", "Nenhum"},
+            {"Orange", "Laranja"},
+            {"Red", "Vermelho"},
+            {"Yellow", "Amarelo"}
+        }
+    },
+    {
+        "skin_color", {
+            {"Blue", "Azul"},
+            {"Brown", "Marrom"},
+            {"Dark", "Escura"},
+            {"Gold", "Dourado"},
+            {"Gray", "Cinza"},
+            {"Green", "Verde"},
+            {"Light", "Clara"},
+            {"Orange", "Laranja"},
+            {"Pale", "Pálida"},
+            {"Red", "Vermelho"},
+            {"White", "Branco"},
+            {"White/Blue", "Branco/Azul"}
+        }
+    },
+    {
+        "year_born", {
+            {"41 BBY", "41 ABY"}
+        }
+    },
+    {
+        "homeworld", {
+            {"None", "Nenhum"},
+            {"Unknown", "Desconhecido"},
+            {"Various", "Vários"}
+        }
+    },
+    {
+        "year_died", {
+            {"0 BBY", "0 ABY"}
+        }
+    },
+    {
+        "model", {
+            {"3PO series", "Série 3PO"},
+            {"74-Z Speeder Bike", "Speeder Bike 74-Z"},
+            {"74-Z speeder bike", "Speeder bike 74-Z"},
+            {"A/SF-01 B-wing starfighter", "Caça estelar B-wing A/SF-01"},
+            {"Aggressive ReConnaissance-170 starfighter", "Caça estelar Aggressive ReConnaissance-170"},
+            {"All Terrain Armored Transport", "Transporte Blindado Todo-Terreno"},
+            {"All Terrain Scout Transport", "Transporte de Reconhecimento Todo-Terreno"},
+            {"Alpha-3 Nimbus-class V-wing starfighter", "Caça estelar V-wing classe Alpha-3 Nimbus"},
+            {"Architect droid", "Droide arquiteto"},
+            {"B-Wing starfighter", "Caça estelar B-Wing"},
+            {"B-series groundmech salvage assist unit", "Unidade groundmech de apoio a resgate série B"},
+            {"BB series", "Série BB"},
+            {"BTL Y-wing starfighter", "Caça estelar Y-wing BTL"},
+            {"Bow Rifle", "Rifle-Arco"},
+            {"C1 series", "Série C1"},
+            {"CR90 corvette", "Corveta CR90"},
+            {"Custom", "Personalizado"},
+            {"Dart Shooter", "Lançador de Dardos"},
+            {"Delta-7 Aethersprite-class light interceptor", "Interceptador leve classe Delta-7 Aethersprite"},
+            {"Digger Crawler", "Rastejador Escavador"},
+            {"Disruptor Pistol", "Pistola Disruptora"},
+            {"Disruptor Rifle", "Rifle Disruptor"},
+            {"Droid Tri-Fighter", "Tri-Caça Droide"},
+            {"EV series", "Série EV"},
+            {"Electro-proton Bomb", "Bomba de Eletroprótons"},
+            {"Energy Bow", "Arco de Energia"},
+            {"Energy Sling", "Funda de Energia"},
+            {"Eta-2 Actis-class interceptor", "Interceptador classe Eta-2 Actis"},
+            {"Eta-2 Actis-class light interceptor", "Interceptador leve classe Eta-2 Actis"},
+            {"Executor-class Star Dreadnought", "Encouraçado Estelar classe Executor"},
+            {"FC-20 Speeder Bike", "Speeder Bike FC-20"},
+            {"FC-20 speeder bike", "Speeder bike FC-20"},
+            {"Firespray-31-class patrol and attack craft", "Nave de patrulha e ataque classe Firespray-31"},
+            {"Flame Thrower", "Lança-Chamas"},
+            {"Fondor Haulcraft", "Cargueiro Fondor"},
+            {"Force Lance", "Lança de Força"},
+            {"Force Pike", "Pique de Força"},
+            {"GR-75 medium transport", "Transporte médio GR-75"},
+            {"HK series", "Série HK"},
+            {"HK-series assassin droid", "Droide assassino série HK"},
+            {"Heavy Missile Platform", "Plataforma de Mísseis Pesados"},
+            {"IG series", "Série IG"},
+            {"IG-series assassin droid", "Droide assassino série IG"},
+            {"Imperial I-class Star Destroyer", "Destróier Estelar classe Imperial I"},
+            {"Ion Blaster", "Blaster Iônico"},
+            {"J-type 327", "Tipo J 327"},
+            {"J-type 327 Nubian", "Nubiana tipo J 327"},
+            {"J-type diplomatic barge", "Barca diplomática tipo J"},
+            {"J-type star skiff", "Esquife estelar tipo J"},
+            {"KX series", "Série KX"},
+            {"Lambda-class T-4a shuttle", "Nave auxiliar T-4a classe Lambda"},
+            {"Lucrehulk-class battleship", "Nave de batalha classe Lucrehulk"},
+            {"Model TD", "Modelo TD"},
+            {"Modified Fondor haulcraft", "Cargueiro Fondor modificado"},
+            {"N-1 starfighter", "Caça estelar N-1"},
+            {"Nantex-class territorial defense starfighter", "Caça estelar de defesa territorial classe Nantex"},
+            {"Omicron-class attack shuttle", "Nave auxiliar de ataque classe Omicron"},
+            {"Particle Beam Blaster", "Blaster de Feixe de Partículas"},
+            {"Power Hammer", "Martelo de Energia"},
+            {"Proton Torpedo", "Torpedo de Prótons"},
+            {"Providence-class Dreadnought", "Encouraçado classe Providence"},
+            {"Punworcca 116-class interstellar sloop", "Chalupa interestelar classe Punworcca 116"},
+            {"R2 series", "Série R2"},
+            {"R5 series", "Série R5"},
+            {"RZ-1 A-wing interceptor", "Interceptador A-wing RZ-1"},
+            {"Ryyk Blade", "Lâmina Ryyk"},
+            {"ST-70 Assault Ship", "Nave de Assalto ST-70"},
+            {"Scatter Gun", "Espingarda de Dispersão"},
+            {"Scatterblaster", "Blaster de Dispersão"},
+            {"Sith Infiltrator", "Infiltrador Sith"},
+            {"Sonic Blaster", "Blaster Sônico"},
+            {"Spray Stick", "Bastão de Spray"},
+            {"Standard Lightsaber", "Sabre de Luz Padrão"},
+            {"Stun Baton", "Bastão de Atordoamento"},
+            {"Stun Gun", "Arma de Atordoamento"},
+            {"Subjugator-class heavy cruiser", "Cruzador pesado classe Subjugator"},
+            {"Super-hyperspace transport ring", "Anel de transporte de super-hiperespaço"},
+            {"T-47 airspeeder", "Airspeeder T-47"},
+            {"T-6 shuttle", "Nave auxiliar T-6"},
+            {"T-65 X-wing starfighter", "Caça estelar X-wing T-65"},
+            {"TIE/in interceptor", "Interceptador TIE/in"},
+            {"TIE/sa Bomber", "Bombardeiro TIE/sa"},
+            {"TIE/sa bomber", "Bombardeiro TIE/sa"},
+            {"Twin Ion Engine/Ln Starfighter", "Caça estelar Twin Ion Engine/Ln"},
+            {"VCX-100 light freighter", "Cargueiro leve VCX-100"},
+            {"VCX-series auxiliary starfighter", "Caça estelar auxiliar série VCX"},
+            {"Variable Geometry Self-Propelled Battle Droid", "Droide de Batalha Autopropelido de Geometria Variável"},
+            {"Venator-class", "Classe Venator"},
+            {"Vibro-ax", "Vibromachado"},
+            {"Vibroblade", "Vibrolâmina"},
+            {"Vibrosword", "Vibroespada"},
+            {"Whipcord Thrower", "Lançador de Cabo"},
+            {"Wookiee Bowcaster", "Bowcaster Wookiee"},
+            {"Wrist Rocket", "Foguete de Pulso"},
+            {"X-34 Landspeeder", "Landspeeder X-34"},
+            {"YT-1300 light freighter", "Cargueiro leve YT-1300"},
+            {"YT-2000 light freighter", "Cargueiro leve YT-2000"},
+            {"YT-2400 light freighter", "Cargueiro leve YT-2400"},
+            {"Z6 Riot Control Baton", "Bastão de Controle de Distúrbios Z6"},
+            {"ZX Miniature Proton Rifle", "Rifle de Prótons em Miniatura ZX"},
+            {"t-47 airspeeder", "airspeeder t-47"}
+        }
+    },
+    {
+        "manufacturer", {
+            {"First Order", "Primeira Ordem"},
+            {"Galactic Republic", "República Galáctica"},
+            {"Nightsisters", "Irmãs da Noite"},
+            {"Tusken Raiders", "Saqueadores Tusken"},
+            {"Various", "Vários"}
+        }
+    },
+    {
+        "sensor_color", {
+            {"Black", "Preto"},
+            {"Blue", "Azul"},
+            {"Green", "Verde"},
+            {"Orange", "Laranja"},
+            {"Red", "Vermelho"},
+            {"Yellow", "Amarelo"}
+        }
+    },
+    {
+        "plating_color", {
+            {"Black", "Preto"},
+            {"Gold", "Dourado"},
+            {"Gray", "Cinza"},
+            {"Salvage assist droid", "Droide de apoio a resgate"},
+            {"Silver", "Prata"},
+            {"White", "Branco"},
+            {"White/Blue", "Branco/Azul"},
+            {"White/Orange", "Branco/Laranja"},
+            {"White/Red", "Branco/Vermelho"}
+        }
+    },
+    {
+        "primary_function", {
+            {"Assassin droid", "Droide assassino"},
+            {"Astromech droid", "Droide astromecânico"},
+            {"Jedi lightsaber training droid", "Droide de treino de sabre de luz Jedi"},
+            {"Pilot droid", "Droide piloto"},
+            {"Protocol droid", "Droide de protocolo"},
+            {"Security droid", "Droide de segurança"},
+            {"Supervisor droid", "Droide supervisor"}
+        }
+    },
+    {
+        "films", {
+            {"A New Hope", "Uma Nova Esperança"},
+            {"A New Hope, Attack of the Clones", "Uma Nova Esperança, Ataque dos Clones"},
+            {"A New Hope, Revenge of the Sith", "Uma Nova Esperança, A Vingança dos Sith"},
+            {"A New Hope, Rogue One, The Rise of Skywalker", "Uma Nova Esperança, Rogue One, A Ascensão Skywalker"},
+            {"A New Hope, The Empire Strikes Back", "Uma Nova Esperança, O Império Contra-Ataca"},
+            {"A New Hope, The Empire Strikes Back, Return of the Jedi", "Uma Nova Esperança, O Império Contra-Ataca, O Retorno de Jedi"},
+            {"A New Hope, The Empire Strikes Back, Return of the Jedi, The Force Awakens", "Uma Nova Esperança, O Império Contra-Ataca, O Retorno de Jedi, O Despertar da Força"},
+            {"A New Hope, The Empire Strikes Back, Return of the Jedi, The Force Awakens, The Last Jedi, The Rise of Skywalker", "Uma Nova Esperança, O Império Contra-Ataca, O Retorno de Jedi, O Despertar da Força, Os Últimos Jedi, A Ascensão Skywalker"},
+            {"A New Hope, The Empire Strikes Back, Return of the Jedi, The Phantom Menace, Attack of the Clones, Revenge of the Sith, The Force Awakens, The Last Jedi, The Rise of Skywalker", "Uma Nova Esperança, O Império Contra-Ataca, O Retorno de Jedi, A Ameaça Fantasma, Ataque dos Clones, A Vingança dos Sith, O Despertar da Força, Os Últimos Jedi, A Ascensão Skywalker"},
+            {"A New Hope, The Force Awakens, The Last Jedi", "Uma Nova Esperança, O Despertar da Força, Os Últimos Jedi"},
+            {"A New Hope, The Phantom Menace, Attack of the Clones, Revenge of the Sith", "Uma Nova Esperança, A Ameaça Fantasma, Ataque dos Clones, A Vingança dos Sith"},
+            {"Ahsoka, Star Wars: The Clone Wars", "Ahsoka, Star Wars: A Guerra dos Clones"},
+            {"All Episodes", "Todos os Episódios"},
+            {"Attack of the Clones", "Ataque dos Clones"},
+            {"Attack of the Clones, Revenge of the Sith", "Ataque dos Clones, A Vingança dos Sith"},
+            {"Attack of the Clones, The Clone Wars", "Ataque dos Clones, A Guerra dos Clones"},
+            {"Return of the Jedi", "O Retorno de Jedi"},
+            {"Return of the Jedi, The Force Awakens", "O Retorno de Jedi, O Despertar da Força"},
+            {"Return of the Jedi, The Last Jedi", "O Retorno de Jedi, Os Últimos Jedi"},
+            {"Revenge of the Sith", "A Vingança dos Sith"},
+            {"Revenge of the Sith, A New Hope, The Empire Strikes Back, Return of the Jedi", "A Vingança dos Sith, Uma Nova Esperança, O Império Contra-Ataca, O Retorno de Jedi"},
+            {"Revenge of the Sith, The Clone Wars", "A Vingança dos Sith, A Guerra dos Clones"},
+            {"Rogue One: A Star Wars Story", "Rogue One: Uma História Star Wars"},
+            {"Shadows of the Empire", "Sombras do Império"},
+            {"Solo: A Star Wars Story", "Han Solo: Uma História Star Wars"},
+            {"Star Wars: The Clone Wars", "Star Wars: A Guerra dos Clones"},
+            {"The Clone Wars", "A Guerra dos Clones"},
+            {"The Clone Wars, The Mandalorian", "A Guerra dos Clones, The Mandalorian"},
+            {"The Empire Strikes Back", "O Império Contra-Ataca"},
+            {"The Empire Strikes Back, Attack of the Clones", "O Império Contra-Ataca, Ataque dos Clones"},
+            {"The Empire Strikes Back, Attack of the Clones, The Mandalorian", "O Império Contra-Ataca, Ataque dos Clones, The Mandalorian"},
+            {"The Empire Strikes Back, Return of the Jedi", "O Império Contra-Ataca, O Retorno de Jedi"},
+            {"The Empire Strikes Back, The Mandalorian", "O Império Contra-Ataca, The Mandalorian"},
+            {"The Force Awakens", "O Despertar da Força"},
+            {"The Force Awakens, The Last Jedi, The Rise of Skywalker", "O Despertar da Força, Os Últimos Jedi, A Ascensão Skywalker"},
+            {"The Force Awakens, The Rise of Skywalker", "O Despertar da Força, A Ascensão Skywalker"},
+            {"The Last Jedi", "Os Últimos Jedi"},
+            {"The Mandalorian, Star Wars: The Clone Wars", "The Mandalorian, Star Wars: A Guerra dos Clones"},
+            {"The Mandalorian, The Phantom Menace", "The Mandalorian, A Ameaça Fantasma"},
+            {"The Phantom Menace", "A Ameaça Fantasma"},
+            {"The Phantom Menace, Attack of the Clones", "A Ameaça Fantasma, Ataque dos Clones"},
+            {"The Phantom Menace, Attack of the Clones, Revenge of the Sith", "A Ameaça Fantasma, Ataque dos Clones, A Vingança dos Sith"},
+            {"The Phantom Menace, Attack of the Clones, Revenge of the Sith, A New Hope, The Empire Strikes Back, Return of the Jedi", "A Ameaça Fantasma, Ataque dos Clones, A Vingança dos Sith, Uma Nova Esperança, O Império Contra-Ataca, O Retorno de Jedi"},
+            {"The Phantom Menace, Attack of the Clones, Revenge of the Sith, The Clone Wars, The Rise of Skywalker", "A Ameaça Fantasma, Ataque dos Clones, A Vingança dos Sith, A Guerra dos Clones, A Ascensão Skywalker"}
+        }
+    },
+    {
+        "title", {
+            {"Across the Stars", "Através das Estrelas"},
+            {"Ahsoka Leaves", "Ahsoka Parte"},
+            {"Andor A Star Wars Story", "Andor: Uma História Star Wars"},
+            {"Battle of the Heroes", "Batalha dos Heróis"},
+            {"Cantina Band", "Banda da Cantina"},
+            {"Clone Army", "Exército de Clones"},
+            {"Duel of the Fates", "Duelo do Destino"},
+            {"Episode I: The Phantom Menace", "Episódio I: A Ameaça Fantasma"},
+            {"Episode II: Attack of the Clones", "Episódio II: Ataque dos Clones"},
+            {"Episode III: Revenge of the Sith", "Episódio III: A Vingança dos Sith"},
+            {"Episode IV: A New Hope", "Episódio IV: Uma Nova Esperança"},
+            {"Episode IX: The Rise of Skywalker", "Episódio IX: A Ascensão Skywalker"},
+            {"Episode V: The Empire Strikes Back", "Episódio V: O Império Contra-Ataca"},
+            {"Episode VI: Return of the Jedi", "Episódio VI: O Retorno de Jedi"},
+            {"Episode VII: The Force Awakens", "Episódio VII: O Despertar da Força"},
+            {"Episode VIII: The Last Jedi", "Episódio VIII: Os Últimos Jedi"},
+            {"Main Title", "Tema Principal"},
+            {"March of the Resistance", "Marcha da Resistência"},
+            {"Rescue of the Princess", "Resgate da Princesa"},
+            {"Rey's Theme", "Tema de Rey"},
+            {"Rogue One: A Star Wars Story", "Rogue One: Uma História Star Wars"},
+            {"Sabine's Theme", "Tema de Sabine"},
+            {"Solo: A Star Wars Story", "Han Solo: Uma História Star Wars"},
+            {"Star Wars: The Book of Boba Fett", "Star Wars: O Livro de Boba Fett"},
+            {"The Adventures of Han", "As Aventuras de Han"},
+            {"The Imperial March", "A Marcha Imperial"},
+            {"The Jedi Steps", "Os Passos Jedi"},
+            {"The Mandalorian Theme", "Tema de The Mandalorian"},
+            {"The Scavenger", "A Catadora"},
+            {"The Throne Room", "A Sala do Trono"},
+            {"Yoda's Theme", "Tema de Yoda"}
+        }
+    },
+    {
+        "opening_crawl", {
+            {"Board the Millennium Falcon and journey to a galaxy far, far away...", "Embarque na Millennium Falcon e viaje para uma galáxia muito, muito distante..."},
+            {"It is a dark time for the Rebellion...", "É um tempo sombrio para a Rebelião..."},
+            {"It is a period of civil war...", "É um período de guerra civil..."},
+            {"Luke Skywalker has returned to his home planet...", "Luke Skywalker retornou ao seu planeta natal..."},
+            {"Luke Skywalker has vanished...", "Luke Skywalker desapareceu..."},
+            {"The FIRST ORDER reigns...", "A PRIMEIRA ORDEM reina..."},
+            {"The Rebellion makes a risky move...", "A Rebelião faz uma jogada arriscada..."},
+            {"The dead speak!...", "Os mortos falam!..."},
+            {"There is unrest in the Galactic Senate...", "Há inquietação no Senado Galáctico..."},
+            {"Turmoil has engulfed the Galactic Republic...", "A turbulência tomou conta da República Galáctica..."},
+            {"War! The Republic is crumbling under attacks...", "Guerra! A República está desmoronando sob ataques..."}
+        }
+    },
+    {
+        "type", {
+            {"Explosive", "Explosivo"},
+            {"Melee", "Corpo a corpo"},
+            {"Melee/Blaster", "Corpo a corpo/Blaster"},
+            {"Movie", "Filme"},
+            {"Projectile", "Projétil"},
+            {"Show", "Série"}
+        }
+    },
+    {
+        "associated_with", {
+            {"A New Hope", "Uma Nova Esperança"},
+            {"Attack of the Clones", "Ataque dos Clones"},
+            {"Revenge of the Sith", "A Vingança dos Sith"},
+            {"Solo: A Star Wars Story", "Han Solo: Uma História Star Wars"},
+            {"The Clone Wars", "A Guerra dos Clones"},
+            {"The Empire Strikes Back", "O Império Contra-Ataca"},
+            {"The Force Awakens", "O Despertar da Força"},
+            {"The Last Jedi", "Os Últimos Jedi"},
+            {"The Phantom Menace", "A Ameaça Fantasma"}
+        }
+    },
+    {
+        "founded", {
+            {"19 BBY", "19 ABY"},
+            {"4 ABY", "4 DBY"},
+            {"5 BBY", "5 ABY"}
+        }
+    },
+    {
+        "dissolved", {
+            {"34 ABY", "34 DBY"},
+            {"5 ABY", "5 DBY"},
+            {"5 BBY", "5 ABY"}
+        }
+    },
+    {
+        "leader", {
+            {"Emperor Palpatine", "Imperador Palpatine"},
+            {"Supreme Chancellor", "Chanceler Supremo"},
+            {"Supreme Leader Snoke, Kylo Ren", "Líder Supremo Snoke, Kylo Ren"},
+            {"The Armorer", "A Armeira"}
+        }
+    },
+    {
+        "members", {
+            {"Darth Vader, Grand Moff Tarkin", "Darth Vader, Grão-Moff Tarkin"},
+            {"Dr. Pershing, Dark Troopers", "Dr. Pershing, Soldados Sombrios"},
+            {"General Hux, Captain Phasma", "General Hux, Capitã Phasma"}
+        }
+    },
+    {
+        "affiliation", {
+            {"Galactic Empire", "Império Galáctico"},
+            {"Galactic Republic", "República Galáctica"},
+            {"Jedi Order", "Ordem Jedi"},
+            {"Mandalorians", "Mandalorianos"},
+            {"New Republic", "Nova República"},
+            {"None", "Nenhuma"},
+            {"Rebel Alliance", "Aliança Rebelde"},
+            {"Separatists", "Separatistas"}
+        }
+    },
+    {
+        "gravity", {
+            {"0.9 standard", "0.9 padrão"},
+            {"1 standard", "1 padrão"},
+            {"standard", "padrão"}
+        }
+    },
+    {
+        "climate", {
+            {"Ancient", "Antigo"},
+            {"Arid", "Árido"},
+            {"Devastated", "Devastado"},
+            {"Mining", "Mineração"},
+            {"Oceanic", "Oceânico"},
+            {"Temperate", "Temperado"},
+            {"Urban", "Urbano"},
+            {"arid", "árido"},
+            {"temperate", "temperado"},
+            {"temperate, arid", "temperado, árido"},
+            {"temperate, tropical", "temperado, tropical"},
+            {"tropical, humid", "tropical, úmido"}
+        }
+    },
+    {
+        "terrain", {
+            {"barren, mining settlements", "estéril, assentamentos de mineração"},
+            {"city, underworld", "cidade, submundo"},
+            {"desert", "deserto"},
+            {"desert, industrial settlement", "deserto, assentamento industrial"},
+            {"desert, rocky", "deserto, rochoso"},
+            {"deserts, mesas", "desertos, mesetas"},
+            {"forest, ancient structures", "floresta, estruturas antigas"},
+            {"forest, walled city", "floresta, cidade murada"},
+            {"forests, jungles", "florestas, selvas"},
+            {"glass surface, mines", "superfície vítrea, minas"},
+            {"grasslands, lakes", "pradarias, lagos"},
+            {"grasslands, mountains", "pradarias, montanhas"},
+            {"grassy hills, swamps, forests, mountains", "colinas gramadas, pântanos, florestas, montanhas"},
+            {"highlands, valleys", "planaltos, vales"},
+            {"jungles, forests", "selvas, florestas"},
+            {"mountains, ruins", "montanhas, ruínas"},
+            {"ocean", "oceano"},
+            {"ocean, estuaries", "oceano, estuários"},
+            {"ocean, prison complex", "oceano, complexo prisional"},
+            {"oceans, islands, marshes", "oceanos, ilhas, brejos"},
+            {"plains, urban, forests, hills", "planícies, urbano, florestas, colinas"},
+            {"rainforests, oceans", "florestas tropicais, oceanos"},
+            {"rock, desert, canyons, mesas", "rocha, deserto, cânions, mesetas"},
+            {"urban", "urbano"},
+            {"volcanic, rocky", "vulcânico, rochoso"},
+            {"wasteland, ruins", "terra devastada, ruínas"}
+        }
+    },
+    {
+        "residents", {
+            {"Admiral Ackbar", "Almirante Ackbar"},
+            {"Grand Admiral Thrawn, Ezra Bridger", "Grão-Almirante Thrawn, Ezra Bridger"},
+            {"Poggle the Lesser", "Poggle, o Menor"}
+        }
+    },
+    {
+        "media_type", {
+            {"Live-action limited series", "Minissérie live-action"},
+            {"Live-action series", "Série live-action"}
+        }
+    },
+    {
+        "era", {
+            {"New Republic", "Nova República"},
+            {"Reign of the Empire", "Reinado do Império"}
+        }
+    },
+    {
+        "chronology_start", {
+            {"5 BBY", "5 ABY"},
+            {"9 ABY", "9 DBY"},
+            {"9 BBY", "9 ABY"}
+        }
+    },
+    {
+        "chronology_end", {
+            {"0 BBY", "0 ABY"},
+            {"9 ABY", "9 DBY"},
+            {"9 BBY", "9 ABY"}
+        }
+    },
+    {
+        "status", {
+            {"Released", "Lançado"}
+        }
+    },
+    {
+        "character_name", {
+            {"Admiral Ackbar", "Almirante Ackbar"},
+            {"Admiral Piett", "Almirante Piett"},
+            {"Count Dooku", "Conde Dooku"},
+            {"Emperor Palpatine", "Imperador Palpatine"},
+            {"Gold Five", "Ouro Cinco"},
+            {"Opening Crawl", "Texto de Abertura"}
+        }
+    },
+    {
+        "quote", {
+            {"A Jedi uses the Force for knowledge and defense, never for attack.", "Um Jedi usa a Força para o conhecimento e a defesa, nunca para o ataque."},
+            {"A long time ago in a galaxy far, far away…", "Há muito tempo, numa galáxia muito, muito distante…"},
+            {"Adventure. Excitement. A Jedi craves not these things.", "Aventura. Emoção. Um Jedi não anseia por essas coisas."},
+            {"Boba Fett? Boba Fett? Where?", "Boba Fett? Boba Fett? Onde?"},
+            {"Bounty hunters. We don’t need their scum.", "Caçadores de recompensas. Não precisamos dessa escória."},
+            {"Chewie, we’re home.", "Chewie, estamos em casa."},
+            {"Do or do not, there is no try.", "Faça ou não faça. Tentativa não há."},
+            {"Do you know what I’ve become?", "Você sabe o que eu me tornei?"},
+            {"Fear is the path to the dark side.", "O medo é o caminho para o lado sombrio."},
+            {"Fear leads to anger, anger leads to hate, hate leads to suffering.", "O medo leva à raiva, a raiva leva ao ódio, o ódio leva ao sofrimento."},
+            {"Good against remotes is one thing. Good against the living, that’s something else.", "Ser bom contra remotos é uma coisa. Ser bom contra os vivos é outra bem diferente."},
+            {"Great, kid. Don’t get cocky.", "Ótimo, garoto. Não fique convencido."},
+            {"Help me, Obi-Wan Kenobi. You're my only hope.", "Ajude-me, Obi-Wan Kenobi. Você é minha única esperança."},
+            {"He’s no good to me dead.", "Morto ele não me serve de nada."},
+            {"I am a Jedi, like my father before me.", "Eu sou um Jedi, como meu pai antes de mim."},
+            {"I am altering the deal. Pray I don’t alter it any further.", "Estou alterando o acordo. Reze para que eu não o altere ainda mais."},
+            {"I am your father.", "Eu sou seu pai."},
+            {"I can’t believe he’s gone.", "Não acredito que ele se foi."},
+            {"I can’t watch anymore.", "Não consigo mais assistir."},
+            {"I find your lack of faith disturbing.", "Sua falta de fé é perturbadora."},
+            {"I have a bad feeling about this.", "Eu tenho um mau pressentimento sobre isso."},
+            {"I know.", "Eu sei."},
+            {"I love you.", "Eu te amo."},
+            {"I sense great fear in you, Skywalker.", "Sinto um grande medo em você, Skywalker."},
+            {"I think I just blasted it.", "Acho que acabei de explodi-lo."},
+            {"I think you just can’t bear to let a gorgeous guy like me out of your sight.", "Acho que você simplesmente não suporta perder de vista um cara lindo como eu."},
+            {"I thought they smelled bad on the outside.", "E eu achava que eles cheiravam mal por fora."},
+            {"I will do what I must.", "Farei o que for preciso."},
+            {"I will not let this Republic that has stood for a thousand years be split in two.", "Não deixarei que esta República, que existe há mil anos, seja dividida em duas."},
+            {"I've got a bad feeling about this.", "Tenho um mau pressentimento sobre isso."},
+            {"In my experience, there is no such thing as luck.", "Pela minha experiência, não existe essa coisa de sorte."},
+            {"In my experience, there's no such thing as luck.", "Pela minha experiência, não existe essa coisa de sorte."},
+            {"It's a trap!", "É uma armadilha!"},
+            {"It’s not my fault.", "Não é culpa minha."},
+            {"I’ll never turn to the dark side.", "Nunca me voltarei para o lado sombrio."},
+            {"I’ll see you in hell!", "Vejo você no inferno!"},
+            {"I’m out of it for a little while, everyone gets delusions of grandeur.", "Eu fico fora de combate um pouquinho e todo mundo começa a ter delírios de grandeza."},
+            {"I’ve been waiting for you, Obi-Wan. We meet again, at last.", "Eu estava esperando por você, Obi-Wan. Enfim nos encontramos de novo."},
+            {"I’ve got a bad feeling about this.", "Tenho um mau pressentimento sobre isso."},
+            {"I’ve just made a deal that will keep the Empire out of here forever.", "Acabei de fechar um acordo que vai manter o Império longe daqui para sempre."},
+            {"Judge me by my size, do you?", "Julga-me pelo meu tamanho, é?"},
+            {"Just for once, let me look on you with my own eyes.", "Só uma vez, deixe-me olhar para você com meus próprios olhos."},
+            {"Laugh it up, fuzzball.", "Pode rir, bola de pelos."},
+            {"Luminous beings are we, not this crude matter.", "Seres luminosos somos nós, não esta matéria bruta."},
+            {"May the Force be with you.", "Que a Força esteja com você."},
+            {"My name is Luke Skywalker. I’m here to rescue you.", "Meu nome é Luke Skywalker. Estou aqui para resgatá-la."},
+            {"Never tell me the odds!", "Nunca me diga as probabilidades!"},
+            {"Now, young Skywalker, you will die.", "Agora, jovem Skywalker, você vai morrer."},
+            {"Once you start down the dark path, forever will it dominate your destiny.", "Se você trilhar o caminho sombrio, para sempre ele dominará seu destino."},
+            {"Power! Unlimited power!", "Poder! Poder ilimitado!"},
+            {"Remember, the Force will be with you, always.", "Lembre-se, a Força estará com você, sempre."},
+            {"So be it, Jedi.", "Que assim seja, Jedi."},
+            {"So this is how liberty dies. With thunderous applause.", "Então é assim que a liberdade morre. Com aplausos estrondosos."},
+            {"Stay on target.", "Mantenha-se no alvo."},
+            {"Strike me down, and I will become more powerful than you could possibly imagine.", "Se você me derrubar, eu me tornarei mais poderoso do que você pode imaginar."},
+            {"That’s no moon. It’s a space station.", "Aquilo não é uma lua. É uma estação espacial."},
+            {"The Force is strong with this one.", "A Força é intensa neste aqui."},
+            {"The Force will be with you, always.", "A Força estará com você, sempre."},
+            {"The Force will be with you. Always.", "A Força estará com você. Sempre."},
+            {"The circle is now complete.", "O círculo agora está completo."},
+            {"The dark side of the Force is a pathway to many abilities some consider to be unnatural.", "O lado sombrio da Força é um caminho para muitas habilidades que alguns consideram antinaturais."},
+            {"There is no emotion, there is peace.", "Não há emoção, há paz."},
+            {"There’s always a bigger fish.", "Sempre existe um peixe maior."},
+            {"These aren’t the droids you’re looking for.", "Estes não são os droides que vocês procuram."},
+            {"This is the weapon of a Jedi Knight. Not as clumsy or random as a blaster; an elegant weapon for a more civilized age.", "Esta é a arma de um Cavaleiro Jedi. Não tão desajeitada ou aleatória quanto um blaster; uma arma elegante para uma era mais civilizada."},
+            {"This is where the fun begins.", "É aqui que a diversão começa."},
+            {"Wars not make one great.", "Guerras não fazem ninguém grande."},
+            {"We seem to be made to suffer. It’s our lot in life.", "Parece que fomos feitos para sofrer. É o nosso destino."},
+            {"We’re doomed.", "Estamos condenados."},
+            {"When I left you, I was but the learner. Now I am the master.", "Quando o deixei, eu era apenas o aprendiz. Agora sou o mestre."},
+            {"Who’s scruffy-looking?", "Quem é que está desleixado?"},
+            {"Why, you stuck-up, half-witted, scruffy-looking Nerf herder!", "Ora, seu pastor de Nerf convencido, estúpido e desleixado!"},
+            {"Would somebody get this big walking carpet out of my way?", "Alguém pode tirar esse tapete ambulante do meu caminho?"},
+            {"You can’t stop the change, any more than you can stop the suns from setting.", "Você não pode impedir a mudança, assim como não pode impedir que os sóis se ponham."},
+            {"You do have your moments. Not many, but you have them.", "Você tem os seus momentos. Não muitos, mas tem."},
+            {"You don’t know the power of the dark side.", "Você não conhece o poder do lado sombrio."},
+            {"You have failed me for the last time, Admiral.", "O senhor falhou comigo pela última vez, Almirante."},
+            {"You have failed, your highness. I am a Jedi, like my father before me.", "Você falhou, Vossa Alteza. Eu sou um Jedi, como meu pai antes de mim."},
+            {"You look absolutely beautiful. You truly belong here with us among the clouds.", "Você está absolutamente linda. Seu lugar é mesmo aqui conosco, entre as nuvens."},
+            {"You must unlearn what you have learned.", "Você precisa desaprender o que aprendeu."},
+            {"You serve your master well. And you will be rewarded.", "Você serve bem ao seu mestre. E será recompensado."},
+            {"You were right about one thing, Master. The negotiations were short.", "Você estava certo sobre uma coisa, Mestre. As negociações foram curtas."},
+            {"You were the Chosen One!", "Você era o Escolhido!"},
+            {"You will find that many of the truths we cling to depend greatly on our own point of view.", "Você descobrirá que muitas das verdades a que nos apegamos dependem muito do nosso próprio ponto de vista."},
+            {"Your eyes can deceive you; don’t trust them.", "Seus olhos podem enganá-lo; não confie neles."},
+            {"Your focus determines your reality.", "Seu foco determina sua realidade."},
+            {"Your overconfidence is your weakness.", "Seu excesso de confiança é sua fraqueza."},
+            {"You’re all clear, kid. Now let’s blow this thing and go home.", "Caminho livre, garoto. Agora vamos explodir essa coisa e voltar para casa."}
+        }
+    },
+    {
+        "source", {
+            {"A New Hope", "Uma Nova Esperança"},
+            {"Attack of the Clones", "Ataque dos Clones"},
+            {"Return of the Jedi", "O Retorno de Jedi"},
+            {"Revenge of the Sith", "A Vingança dos Sith"},
+            {"The Empire Strikes Back", "O Império Contra-Ataca"},
+            {"The Force Awakens", "O Despertar da Força"},
+            {"The Phantom Menace", "A Ameaça Fantasma"}
+        }
+    },
+    {
+        "classification", {
+            {"Amphibian", "Anfíbio"},
+            {"Gastropod", "Gastrópode"},
+            {"Hybrid", "Híbrido"},
+            {"Insectoid", "Insetoide"},
+            {"Mammal", "Mamífero"},
+            {"Reptilian", "Réptil"},
+            {"Unknown", "Desconhecida"}
+        }
+    },
+    {
+        "designation", {
+            {"Non-sentient", "Não senciente"},
+            {"Sentient", "Senciente"}
+        }
+    },
+    {
+        "skin_colors", {
+            {"Blue", "Azul"},
+            {"Blue, Green", "Azul, Verde"},
+            {"Blue, Green, Red, Yellow", "Azul, Verde, Vermelho, Amarelo"},
+            {"Brown", "Marrom"},
+            {"Green", "Verde"},
+            {"Light", "Clara"},
+            {"Light, Dark", "Clara, Escura"},
+            {"Orange", "Laranja"},
+            {"Pale", "Pálida"},
+            {"Pink", "Rosa"},
+            {"Red", "Vermelho"},
+            {"Tan", "Bronzeada"},
+            {"Unknown", "Desconhecido"},
+            {"Various", "Várias"},
+            {"White", "Branco"}
+        }
+    },
+    {
+        "hair_colors", {
+            {"Black", "Preto"},
+            {"Blue-black", "Preto-azulado"},
+            {"Brown", "Castanho"},
+            {"None", "Nenhum"},
+            {"Unknown", "Desconhecido"},
+            {"Various", "Várias"},
+            {"White", "Branco"}
+        }
+    },
+    {
+        "eye_colors", {
+            {"Black", "Preto"},
+            {"Blue", "Azul"},
+            {"Brown", "Castanho"},
+            {"Orange", "Laranja"},
+            {"Red", "Vermelho"},
+            {"Unknown", "Desconhecido"},
+            {"Various", "Várias"},
+            {"Yellow", "Amarelo"}
+        }
+    },
+    {
+        "language", {
+            {"Binary", "Binário"},
+            {"Durese", "Durês"},
+            {"Ewokese", "Ewokês"},
+            {"Galactic Basic", "Básico Galáctico"},
+            {"Gamorrean", "Gamorreano"},
+            {"Geonosian", "Geonosiano"},
+            {"Huttese", "Huttês"},
+            {"Ithorese", "Ithorês"},
+            {"Jawaese", "Jawês"},
+            {"Kaminoan", "Kaminoano"},
+            {"Klatooinian", "Klatooiniano"},
+            {"Mon Calamarian", "Mon Calamariano"},
+            {"Quarrenese", "Quarrenês"},
+            {"Sullustese", "Sullustês"},
+            {"Toydarian", "Toydariano"},
+            {"Zygerrian", "Zygerriano"}
+        }
+    },
+    {
+        "consumables", {
+            {"1 day", "1 dia"},
+            {"1 month", "1 mês"},
+            {"1 week", "1 semana"},
+            {"1 year", "1 ano"},
+            {"2 days", "2 dias"},
+            {"2 months", "2 meses"},
+            {"2 years", "2 anos"},
+            {"3 days", "3 dias"},
+            {"5 days", "5 dias"},
+            {"6 months", "6 meses"},
+            {"6 years", "6 anos"},
+            {"None", "Nenhum"},
+            {"none", "nenhum"}
+        }
+    },
+    {
+        "starship_class", {
+            {"Assault starfighter", "Caça estelar de assalto"},
+            {"Attack shuttle", "Nave auxiliar de ataque"},
+            {"Auxiliary starfighter", "Caça estelar auxiliar"},
+            {"Battleship", "Nave de batalha"},
+            {"Bomber", "Bombardeiro"},
+            {"Capital ship", "Nave capital"},
+            {"Corvette", "Corveta"},
+            {"Dreadnought", "Encouraçado"},
+            {"Gunship", "Nave de combate"},
+            {"Haulcraft", "Cargueiro"},
+            {"Heavy cruiser", "Cruzador pesado"},
+            {"Interceptor", "Interceptador"},
+            {"Light freighter", "Cargueiro leve"},
+            {"Medium transport", "Transporte médio"},
+            {"Patrol craft", "Nave de patrulha"},
+            {"Shuttle", "Nave auxiliar"},
+            {"Sloop", "Chalupa"},
+            {"Star Dreadnought", "Encouraçado Estelar"},
+            {"Starfighter", "Caça estelar"},
+            {"Transport", "Transporte"},
+            {"Transport ring", "Anel de transporte"},
+            {"Yacht", "Iate"}
+        }
+    },
+    {
+        "pilots", {
+            {"Clone Force 99", "Força Clone 99"},
+            {"Count Dooku", "Conde Dooku"},
+            {"Emperor Palpatine", "Imperador Palpatine"},
+            {"None", "Nenhum"},
+            {"Queen Amidala", "Rainha Amidala"},
+            {"Scout Trooper", "Soldado Batedor"}
+        }
+    },
+    {
+        "nave", {
+            {"Ahsoka's T-6 Jedi Shuttle", "Nave Auxiliar Jedi T-6 de Ahsoka"},
+            {"Droid Control Ship", "Nave de Controle Droide"},
+            {"Droid Gunship", "Nave de Combate Droide"},
+            {"Fondor Haulcraft", "Cargueiro Fondor"},
+            {"Geonosian Starfighter", "Caça Estelar Geonosiano"},
+            {"Hyena Bomber", "Bombardeiro Hyena"},
+            {"Imperial Shuttle", "Nave Auxiliar Imperial"},
+            {"Imperial Star Destroyer", "Destróier Estelar Imperial"},
+            {"Invisible Hand", "Mão Invisível"},
+            {"Jedi Interceptor", "Interceptador Jedi"},
+            {"Jedi Starfighter", "Caça Estelar Jedi"},
+            {"Luthen's Ship", "Nave de Luthen"},
+            {"N-1 Starfighter", "Caça Estelar N-1"},
+            {"Naboo N-1 Starfighter", "Caça Estelar N-1 de Naboo"},
+            {"Naboo Royal Cruiser", "Cruzador Real de Naboo"},
+            {"Naboo Royal Starship", "Nave Real de Naboo"},
+            {"Naboo Yacht", "Iate de Naboo"},
+            {"Rebel transport", "Transporte rebelde"},
+            {"Sith Infiltrator", "Infiltrador Sith"},
+            {"Sith Speeder", "Speeder Sith"},
+            {"Solar Sailer", "Veleiro Solar"},
+            {"Star Destroyer", "Destróier Estelar"},
+            {"TIE Bomber", "Bombardeiro TIE"},
+            {"TIE Fighter", "Caça TIE"},
+            {"TIE Interceptor", "Interceptador TIE"},
+            {"The Eye of Sion", "O Olho de Sion"},
+            {"The Ghost", "A Ghost"},
+            {"Tri-Fighter", "Tri-Caça"},
+            {"Venator-class Star Destroyer", "Destróier Estelar classe Venator"},
+            {"Vulture Droid", "Droide Abutre"},
+            {"X-34 Landspeeder", "Landspeeder X-34"}
+        }
+    },
+    {
+        "event", {
+            {"Battle of Endor", "Batalha de Endor"},
+            {"Battle of Yavin", "Batalha de Yavin"},
+            {"Formation of the Galactic Empire", "Formação do Império Galáctico"}
+        }
+    },
+    {
+        "year", {
+            {"0 BBY", "0 ABY"},
+            {"19 BBY", "19 ABY"},
+            {"4 ABY", "4 DBY"}
+        }
+    },
+    {
+        "vehicle_class", {
+            {"Air speeder", "Airspeeder"},
+            {"Bomber", "Bombardeiro"},
+            {"Light freighter", "Cargueiro leve"},
+            {"Patrol craft", "Nave de patrulha"},
+            {"Sloop", "Chalupa"},
+            {"Starfighter", "Caça estelar"},
+            {"Walker", "Andador"},
+            {"Wheeled", "Com rodas"},
+            {"Yacht", "Iate"}
+        }
+    }
+    },
+    ConteudoTraduzido = Table.TransformColumns(
+        TiposNumericos,
+        List.Transform(
+            DicionarioConteudo,
+            (item) =>
+                let
+                    Pares = item{1},
+                    Mapa = Record.FromList(List.Transform(Pares, each _{1}), List.Transform(Pares, each _{0}))
+                in
+                    {item{0}, (v) => if v = null then null else Record.FieldOrDefault(Mapa, v, v), type text}
+        ),
+        null,
+        MissingField.Ignore
+    ),
+
+    // 7. Tradução dos valores da coluna de origem
+    TraducaoOrigem = {
+        {"appearances", "Aparições"},
+        {"battles + events", "Batalhas + Eventos"},
+        {"characters", "Personagens"},
+        {"cities", "Cidades"},
+        {"droids", "Droides"},
+        {"films", "Filmes"},
+        {"music", "Músicas"},
+        {"organizations", "Organizações"},
+        {"planets", "Planetas"},
+        {"productions", "Produções"},
+        {"quotes", "Citações"},
+        {"species", "Espécies"},
+        {"starships + urls_imagens_naves", "Naves Estelares + URLs de Imagens"},
+        {"timeline", "Linha do Tempo"},
+        {"vehicles", "Veículos"},
+        {"weapons", "Armas"}
+    },
+    OrigemTraduzida = Table.TransformColumns(
+        ConteudoTraduzido,
+        {{"tabela_origem", each List.First(List.Select(TraducaoOrigem, (p) => p{0} = _) & {{_, _}}){1}, type text}}
+    ),
+
+    // 8. Tradução dos rótulos (nomes das colunas)
+    Renomeado = Table.RenameColumns(
+        OrigemTraduzida,
+        {
+        {"tabela_origem", "Tabela de Origem"},
+        {"id", "ID"},
+        {"entity_name", "Nome da Entidade"},
+        {"entity_type", "Tipo de Entidade"},
+        {"production_title", "Título da Produção"},
+        {"role_category", "Categoria do Papel"},
+        {"source_url", "URL da Fonte"},
+        {"name", "Nome"},
+        {"location", "Local"},
+        {"date", "Data"},
+        {"result", "Resultado"},
+        {"participants", "Participantes"},
+        {"description", "Descrição"},
+        {"species", "Espécie"},
+        {"gender", "Gênero"},
+        {"height", "Altura"},
+        {"weight", "Peso"},
+        {"hair_color", "Cor do Cabelo"},
+        {"eye_color", "Cor dos Olhos"},
+        {"skin_color", "Cor da Pele"},
+        {"year_born", "Ano de Nascimento"},
+        {"homeworld", "Planeta Natal"},
+        {"year_died", "Ano de Morte"},
+        {"planet", "Planeta"},
+        {"population", "População"},
+        {"model", "Modelo"},
+        {"manufacturer", "Fabricante"},
+        {"mass", "Massa"},
+        {"sensor_color", "Cor do Sensor"},
+        {"plating_color", "Cor do Revestimento"},
+        {"primary_function", "Função Principal"},
+        {"films", "Filmes"},
+        {"title", "Título"},
+        {"release_date", "Data de Lançamento"},
+        {"director", "Diretor"},
+        {"producer", "Produtor"},
+        {"opening_crawl", "Texto de Abertura"},
+        {"composer", "Compositor"},
+        {"type", "Tipo"},
+        {"associated_with", "Associado a"},
+        {"founded", "Fundação"},
+        {"dissolved", "Dissolução"},
+        {"leader", "Líder"},
+        {"members", "Membros"},
+        {"affiliation", "Afiliação"},
+        {"diameter", "Diâmetro"},
+        {"rotation_period", "Período de Rotação"},
+        {"orbital_period", "Período Orbital"},
+        {"gravity", "Gravidade"},
+        {"climate", "Clima"},
+        {"terrain", "Terreno"},
+        {"surface_water", "Água na Superfície"},
+        {"residents", "Residentes"},
+        {"media_type", "Tipo de Mídia"},
+        {"era", "Era"},
+        {"chronology_start", "Início na Cronologia"},
+        {"chronology_end", "Fim na Cronologia"},
+        {"seasons", "Temporadas"},
+        {"episodes", "Episódios"},
+        {"status", "Status"},
+        {"character_name", "Nome do Personagem"},
+        {"quote", "Citação"},
+        {"source", "Fonte"},
+        {"classification", "Classificação"},
+        {"designation", "Designação"},
+        {"average_height", "Altura Média"},
+        {"skin_colors", "Cores de Pele"},
+        {"hair_colors", "Cores de Cabelo"},
+        {"eye_colors", "Cores dos Olhos"},
+        {"average_lifespan", "Expectativa de Vida Média"},
+        {"language", "Idioma"},
+        {"cost_in_credits", "Custo em Créditos"},
+        {"length", "Comprimento"},
+        {"max_atmosphering_speed", "Velocidade Máxima na Atmosfera"},
+        {"crew", "Tripulação"},
+        {"passengers", "Passageiros"},
+        {"cargo_capacity", "Capacidade de Carga"},
+        {"consumables", "Autonomia de Suprimentos"},
+        {"hyperdrive_rating", "Classe do Hiperpropulsor"},
+        {"MGLT", "MGLT"},
+        {"starship_class", "Classe da Nave"},
+        {"pilots", "Pilotos"},
+        {"nave", "Nave"},
+        {"url_pagina", "URL da Página"},
+        {"url_imagem", "URL da Imagem"},
+        {"event", "Evento"},
+        {"year", "Ano"},
+        {"vehicle_class", "Classe do Veículo"}
+        },
+        MissingField.Ignore
+    ),
+
+    // 9. Chave única (Tabela de Origem + ID) para relacionar com a Dim_Ponte_Filmes
+    ComChave = Table.AddColumn(
+        Renomeado,
+        "Chave",
+        each [Tabela de Origem] & "|" & Text.From([ID]),
+        type text
+    )
+in
+    ComChave

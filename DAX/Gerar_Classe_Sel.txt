@@ -1,0 +1,1 @@
+Classe Sel = SELECTEDVALUE ( Fato_SW_Geral[Classe da Nave], "—" )

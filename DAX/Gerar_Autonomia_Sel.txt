@@ -1,0 +1,1 @@
+Autonomia Sel = SELECTEDVALUE ( Fato_SW_Geral[Autonomia de Suprimentos], "—" )

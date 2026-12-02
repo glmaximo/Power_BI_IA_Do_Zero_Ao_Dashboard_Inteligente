@@ -1,0 +1,1 @@
+Pilotos Sel = SELECTEDVALUE ( Fato_SW_Geral[Pilotos], "—" )
